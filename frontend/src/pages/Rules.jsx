@@ -5,11 +5,12 @@ export default function Rules() {
   const [data, setData] = useState(null);
   const [trigger, setTrigger] = useState(85);
   const [sortKey, setSortKey] = useState("oom_score");
+  const [listen, setListen] = useState("过阈当下");
   const [err, setErr] = useState("");
   const load = () => api("/压规").then((d) => {
     setData(d);
     const r = d.压规 || {};
-    setTrigger(r.trigger_score); setSortKey(r.sort_key);
+    setTrigger(r.trigger_score); setSortKey(r.sort_key); setListen(r.listen || "过阈当下");
   }).catch((e) => setErr(String(e.message || e)));
   useEffect(() => { load(); }, []);
   const patch = async (body) => {
@@ -29,6 +30,7 @@ export default function Rules() {
         <div className="card"><h2>排序键</h2><div className="metric" style={{ fontSize: 20 }}>{r.sort_key || "-"}</div></div>
         <div className="card"><h2>允许处决</h2><div className="metric">{r.allow_kill || "-"}</div></div>
         <div className="card"><h2>冻结</h2><div className="metric">{r.frozen || "-"}</div></div>
+        <div className="card"><h2>过阈听法</h2><div className="metric" style={{ fontSize: 20 }}>{r.listen || "-"}</div></div>
       </div>
       <div className="row">
         <input type="number" value={trigger} onChange={(e) => setTrigger(e.target.value)} />
@@ -37,7 +39,11 @@ export default function Rules() {
           <option value="rss_mb">rss_mb</option>
           <option value="started_at">started_at</option>
         </select>
-        <button className="primary" onClick={() => patch({ trigger_score: Number(trigger), sort_key: sortKey })}>写入</button>
+        <select value={listen} onChange={(e) => setListen(e.target.value)}>
+          <option value="过阈当下">过阈当下</option>
+          <option value="下次处决">下次处决</option>
+        </select>
+        <button className="primary" onClick={() => patch({ trigger_score: Number(trigger), sort_key: sortKey, listen })}>写入</button>
         <button onClick={() => patch({ frozen: r.frozen === "是" ? "否" : "是" })}>{r.frozen === "是" ? "解冻" : "冻结"}</button>
         <button onClick={() => patch({ allow_kill: r.allow_kill === "是" ? "否" : "是", throttle_only: r.allow_kill === "是" ? "是" : "否" })}>切换仅限流</button>
         <button onClick={load}>刷新</button>

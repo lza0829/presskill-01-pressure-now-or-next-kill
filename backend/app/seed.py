@@ -1,4 +1,5 @@
 from __future__ import annotations
+from datetime import datetime, timedelta, timezone
 from app.db import db, init_schema
 from app.services.common import now
 from app.services.oom import refresh_verify
@@ -14,7 +15,7 @@ def seed_if_empty() -> None:
         conn.execute("INSERT INTO nodes(id, name, active) VALUES (1, '主节点', '是')")
         conn.execute("INSERT INTO nodes(id, name, active) VALUES (2, '备节点', '否')")
         conn.execute(
-            "INSERT INTO pressure(node_id, used_mb, total_mb, score, at) VALUES (1, 7400, 8192, 90.3, ?)",
+            "INSERT INTO pressure(node_id, used_mb, total_mb, score, at) VALUES (1, 6600, 8192, 80.6, ?)",
             (ts,),
         )
         conn.execute(
@@ -43,18 +44,19 @@ def seed_if_empty() -> None:
         conn.execute("INSERT INTO groups(id, node_id, name, soft_mb, hard_mb) VALUES (2, 1, '批处理组', 1024, 3072)")
         conn.execute("INSERT INTO groups(id, node_id, name, soft_mb, hard_mb) VALUES (3, 2, '前台组', 2048, 4096)")
         procs = [
-            (1, "编译器-甲", 1800, 850, "是", 2, "否"),
-            (1, "缓存服务", 2200, 720, "是", 1, "否"),
-            (1, "日志船", 900, 610, "是", 2, "否"),
-            (1, "控制面", 400, 120, "是", 1, "是"),
-            (1, "批跑-乙", 1500, 780, "是", 2, "否"),
-            (2, "旁路缓存", 800, 400, "是", 3, "否"),
+            (1, "编译器-甲", 1800, 850, "是", 2, "否", -60),
+            (1, "缓存服务", 2200, 720, "是", 1, "否", -50),
+            (1, "日志船", 900, 610, "是", 2, "否", -120),
+            (1, "控制面", 400, 120, "是", 1, "是", -200),
+            (1, "批跑-乙", 1500, 780, "是", 2, "否", -30),
+            (2, "旁路缓存", 800, 400, "是", 3, "否", -40),
         ]
-        for node_id, name, rss, score, alive, gid, prot in procs:
+        for node_id, name, rss, score, alive, gid, prot, age_s in procs:
+            started = datetime.now(timezone.utc) + timedelta(seconds=age_s)
             conn.execute(
                 "INSERT INTO procs(node_id, name, rss_mb, oom_score, alive, group_id, protected, started_at) "
                 "VALUES (?,?,?,?,?,?,?,?)",
-                (node_id, name, rss, score, alive, gid, prot, ts),
+                (node_id, name, rss, score, alive, gid, prot, started.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"),
             )
         ctrl = conn.execute("SELECT id FROM procs WHERE name='控制面'").fetchone()["id"]
         conn.execute(

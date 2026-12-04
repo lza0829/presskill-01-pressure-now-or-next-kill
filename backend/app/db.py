@@ -126,5 +126,47 @@ def init_schema(conn: sqlite3.Connection) -> None:
           projection TEXT NOT NULL,
           at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS cand_order (
+          node_id INTEGER NOT NULL,
+          rank INTEGER NOT NULL,
+          proc_id INTEGER NOT NULL,
+          name TEXT NOT NULL,
+          at TEXT NOT NULL,
+          PRIMARY KEY(node_id, rank)
+        );
+        CREATE TABLE IF NOT EXISTS crossings (
+          id INTEGER PRIMARY KEY,
+          node_id INTEGER NOT NULL,
+          source TEXT NOT NULL DEFAULT '加压',
+          trigger_score REAL NOT NULL,
+          pre_score REAL NOT NULL,
+          post_score REAL NOT NULL,
+          pre_used_mb INTEGER NOT NULL DEFAULT 0,
+          post_used_mb INTEGER NOT NULL DEFAULT 0,
+          pre_head_id INTEGER,
+          pre_head_name TEXT NOT NULL DEFAULT '',
+          post_head_id INTEGER,
+          post_head_name TEXT NOT NULL DEFAULT '',
+          bump_before INTEGER NOT NULL DEFAULT 0,
+          bump_after INTEGER NOT NULL DEFAULT 0,
+          listened TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT '',
+          pre_order_json TEXT NOT NULL DEFAULT '',
+          inflight_id INTEGER,
+          at TEXT NOT NULL,
+          reorder_at TEXT
+        );
         """
     )
+    # 旧库补列：保持进程重开后四格仍可读
+    _add_column(conn, "pressure", "bump_count INTEGER NOT NULL DEFAULT 0")
+    _add_column(conn, "rules", "listen TEXT NOT NULL DEFAULT '过阈当下'")
+    _add_column(conn, "kill_log", "order_head TEXT NOT NULL DEFAULT ''")
+    _add_column(conn, "kill_log", "order_at TEXT NOT NULL DEFAULT ''")
+    _add_column(conn, "kill_log", "crossing_id INTEGER")
+
+
+def _add_column(conn: sqlite3.Connection, table: str, ddl: str) -> None:
+    cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if ddl.split()[0] not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {ddl}")
